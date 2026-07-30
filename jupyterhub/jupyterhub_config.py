@@ -10,7 +10,7 @@ c.DockerSpawner.image = "user-notebook:latest"
 c.DockerSpawner.network_name = "jupyter-net"
 c.JupyterHub.hub_connect_ip = 'jupyterhub'
 c.DockerSpawner.environment = {
-    'XDMOD_HOST': "https://xdmod:443/",
+    'XDMOD_HOST': "https://xdmod/",
     'JUPYTERHUB_JWT_URL': "http://jupyterhub:8000/jupyter/services/jwt-service",
     'CURL_CA_BUNDLE': "/etc/pki/tls/certs/xdmod.crt",
     'JUPYTERHUB_API_URL': 'http://jupyterhub:8081/jupyter/hub/api'
