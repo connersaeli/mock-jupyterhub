@@ -1,69 +1,96 @@
 services:
-    xdmod:
-        image: tools-ext-01.ccr.xdmod.org/xdmod:x86_64-rockylinux8.10.20240528-v11.0.2-3-01
-        hostname: xdmod
-        container_name: xdmod
-        networks:
-            - jupyter-net
-        shm_size: 2g
-        stdin_open: true
-        tty: true
-        command: sleep infinity
-        expose:
-            - 443
-        volumes:
-            - ./web-setup/xdmod.crt:/etc/pki/tls/certs/xdmod.crt
-            - ./web-setup/xdmod.key:/etc/pki/tls/private/xdmod.key
-        secrets:
-            - xdmod-private.pem
-    jupyterhub:
-        build: 
-            context: .
-            dockerfile: jupyterhub/Dockerfile
-        hostname: jupyterhub
-        container_name: jupyterhub
-        networks:
-            - jupyter-net
-        volumes:
-            - ./jupyterhub/jupyterhub_config.py:/srv/jupyterhub/jupyterhub_config.py
-            - "/var/run/docker.sock:/var/run/docker.sock"
-        expose:
-            - 8001
-        secrets:
-            - jwt-private-key
-            - xdmod-public
-    chart-service:
-       build: ./chart-service
-       hostname: chart-service
-       container_name: chart-service
-       networks:
-            - jupyter-net
-       expose:
-            - 2323
-       environment:
-            JUPYTERHUB_API_TOKEN: 'c780c3d34d334706b9988b5f5211d49d'
-    web-server:
-       image: nginx:1.14.1
-       hostname: web-server
-       container_name: web-server
-       networks:
-            - jupyter-net
-       ports:
-            - "8443:443"
-       volumes:
-            - ./web-setup/dhparams.pem:/etc/xdmod/dhparams.pem
-            - ./web-setup/xdmod.crt:/etc/xdmod/xdmod.crt
-            - ./web-setup/xdmod.key:/etc/xdmod/xdmod.key
-            - ./web-setup/nginx.conf:/etc/nginx/nginx.conf
+  xdmod:
+    image: tools-ext-01.ccr.xdmod.org/xdmod:x86_64-rockylinux8.10.20240528-v11.0.2-3-01
+    hostname: xdmod
+    container_name: xdmod
+    networks:
+      - jupyter-net
+    shm_size: 2g
+    stdin_open: true
+    tty: true
+    command: sleep infinity
+    expose:
+      - 443
+    secrets:
+      - source: xdmod-private
+        target: /etc/xdmod/keys/xdmod-private.pem
+      - source: jupyterhub-public
+        target: /etc/xdmod/keys/jupyterhub-public.pem
+      - source: xdmod-ssl-private
+        target: /etc/pki/tls/private/xdmod.key
+      - source: xdmod-ssl-cert
+        target: /etc/pki/tls/certs/xdmod.crt
+      - source: webserver-dhparams
+        target: /etc/ssl/certs/dhparams.pem
+
+  jupyterhub:
+    build: ./jupyterhub
+    hostname: jupyterhub
+    container_name: jupyterhub
+    configs:
+      - source: jupyterhub-config
+        target: /srv/jupyterhub/jupyterhub_config.py
+    networks:
+      - jupyter-net
+    volumes:
+      - "/var/run/docker.sock:/var/run/docker.sock"
+    expose:
+      - 8001
+    secrets:
+      - jwt-private-key
+      - xdmod-public
+
+  chart-service:
+    build: ./chart-service
+    hostname: chart-service
+    container_name: chart-service
+    networks:
+      - jupyter-net
+    expose:
+      - 2323
+    environment:
+      JUPYTERHUB_API_TOKEN: 'c780c3d34d334706b9988b5f5211d49d'
+
+  proxy:
+    image: nginx:1.14.1
+    container_name: webserver
+    networks:
+      - jupyter-net
+    ports:
+      - "8443:443"
+    secrets:
+      - source: nginx-config
+        target: /etc/nginx/nginx.conf
+      - source: xdmod-ssl-private
+        target: /etc/pki/tls/private/xdmod.key
+      - source: xdmod-ssl-cert
+        target: /etc/pki/tls/certs/xdmod.crt
+      - source: webserver-dhparams
+        target: /etc/ssl/certs/dhparams.pem
+
+configs:
+  jupyterhub-config:
+    file: ./jupyterhub/jupyterhub_config.py
+  nginx-config:
+    file: ./webserver/nginx.conf
+
 networks:
-    jupyter-net:
-        name: jupyter-net
+  jupyter-net:
+    name: jupyter-net
+
 secrets:
-    jwt-public-key:
-        file: ./jwt-service/jwt-key.pub
-    jwt-private-key:
-        file: ./jwt-service/jwt-key
-    xdmod-private.pem:
-        file: ./web-setup/xdmod-private.pem
-    xdmod-public:
-        file: ./web-setup/xdmod-public.pem
+  jupyterhub-public:
+    file: ./webserver/jupyterhub-public.pem
+  jupyterhub-private:
+    file: ./webserver/jupyterhub-private.pem
+  xdmod-jwt-private:
+    file: ./webserver/xdmod-private.pem
+  xdmod-jwt-public:
+    file: ./webserver/xdmod-public.pem
+  xdmod-ssl-key:
+    file: ./webserver/xdmod.key
+  xdmod-ssl-cert:
+    file: ./webserver/xdmod.crt
+  webserver-dhparams:
+    file: ./webserver/dhparams.pem
+
